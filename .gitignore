@@ -1,0 +1,43 @@
+# Environment & Secrets (NEVER commit .env)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+google-services.json
+firebase-adminsdk*.json
+
+# Node / NestJS
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/.pub-cache/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/captures/
+mobile/android/gradlew
+mobile/android/gradlew.bat
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+
+# Local PostgreSQL cluster (non-Docker dev)
+.local-pgdata/
+.local-backups/
+.local-pg.log
+.local-pgpass.tmp

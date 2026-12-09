@@ -1,0 +1,112 @@
+name: Build Android Test APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Backend API Base URL (LAN: http://192.168.1.59:3000/api/v1 | Tailscale: http://100.91.38.61:3000/api/v1)'
+        required: true
+        default: 'http://192.168.1.59:3000/api/v1'
+      enable_dev_login:
+        description: 'Bật nút Đăng nhập thử nghiệm (Dev-only) trong APK test'
+        required: true
+        type: boolean
+        default: true
+
+jobs:
+  build-apk:
+    name: Build Yoga Community Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android runner files
+        run: |
+          flutter create . --platforms=android --org vn.yogacommunity --project-name yoga_community
+
+      - name: Configure Android manifest (INTERNET, label, cleartext HTTP for dev test) and minSdk 24
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || 'http://192.168.1.59:3000/api/v1' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+
+          api_url = os.environ["API_BASE_URL"]
+          manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+
+          if 'android.permission.INTERNET' not in xml:
+              xml = xml.replace(
+                  '<application',
+                  '    <uses-permission android:name="android.permission.INTERNET" />\n    <application',
+                  1,
+              )
+
+          xml = re.sub(r'android:label="[^"]*"', 'android:label="Yoga Community"', xml, count=1)
+
+          if api_url.startswith("http://") and 'android:usesCleartextTraffic' not in xml:
+              xml = xml.replace(
+                  '<application',
+                  '<application\n        android:usesCleartextTraffic="true"',
+                  1,
+              )
+
+          manifest_path.write_text(xml, encoding="utf-8")
+
+          for gradle_name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              p = pathlib.Path(gradle_name)
+              if p.exists():
+                  txt = p.read_text(encoding="utf-8")
+                  txt = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', txt)
+                  txt = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', txt)
+                  p.write_text(txt, encoding="utf-8")
+          PY
+
+      - name: Install Flutter packages and generate app launcher icon
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Analyze & run widget tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Android APK
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || 'http://192.168.1.59:3000/api/v1' }}
+          ENABLE_DEV_LOGIN: ${{ inputs.enable_dev_login == false && 'false' || 'true' }}
+        run: |
+          flutter build apk --release \
+            --dart-define=API_BASE_URL="${API_BASE_URL}" \
+            --dart-define=ENABLE_DEV_LOGIN="${ENABLE_DEV_LOGIN}"
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/yoga-community-android.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yoga-community-android-apk
+          path: mobile/build/app/outputs/flutter-apk/yoga-community-android.apk
+          retention-days: 14
