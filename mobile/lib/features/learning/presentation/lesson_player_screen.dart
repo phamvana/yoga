@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/learning_repository.dart';
 import '../providers/learning_providers.dart';
@@ -27,25 +28,46 @@ class LessonPlayerScreen extends ConsumerWidget {
             if (lesson.videoUrl != null)
               Card(
                 color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.ondemand_video_rounded, size: 48),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Video hướng dẫn (${lesson.videoProvider ?? 'EMBED'})',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () async {
+                    final uri = Uri.tryParse(lesson.videoUrl!);
+                    if (uri == null) return;
+                    final launched = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                    if (!launched && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Không mở được liên kết video trên thiết bị này.'),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        lesson.videoUrl!,
-                        style: theme.textTheme.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.play_circle_fill_rounded,
+                          size: 56,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Xem video hướng dẫn (${lesson.videoProvider ?? 'VIDEO'})',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Chạm để mở video bài tập trên YouTube',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

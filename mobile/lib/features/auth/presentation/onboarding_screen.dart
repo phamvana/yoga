@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../community/providers/community_providers.dart';
+import '../../learning/providers/learning_providers.dart';
 import '../models/user_profile_model.dart';
 import '../providers/auth_provider.dart';
 
@@ -147,20 +149,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           const SizedBox(height: 12),
 
-          FilledButton.icon(
-            onPressed: () => _showOAuthNotice('Google'),
-            icon: const Icon(Icons.login),
-            label: const Text('Tiếp tục với Google'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () => _showOAuthNotice('Facebook'),
-            icon: const Icon(Icons.facebook),
-            label: const Text('Tiếp tục với Facebook'),
-          ),
           if (AppConfig.enableDevLogin) ...[
-            const SizedBox(height: 10),
-            FilledButton.tonalIcon(
+            FilledButton.icon(
               onPressed: () async {
                 if (!_acceptedTerms) {
                   _showOAuthNotice('Dev');
@@ -175,6 +165,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     );
                 if (!context.mounted) return;
                 if (ok) {
+                  ref.invalidate(communityFeedProvider);
+                  ref.invalidate(notificationsProvider);
+                  ref.invalidate(practiceLogsProvider);
+                  ref.invalidate(practiceSummaryProvider);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Đăng nhập thử nghiệm thành công!'),
@@ -190,9 +184,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 }
               },
               icon: const Icon(Icons.bolt),
-              label: const Text('Đăng nhập thử nghiệm (Chế độ Test Android)'),
+              label: const Text('Đăng nhập nhanh (Bản thử nghiệm)'),
             ),
+            const SizedBox(height: 10),
           ],
+          OutlinedButton.icon(
+            onPressed: () => _showOAuthNotice('Google'),
+            icon: const Icon(Icons.login),
+            label: const Text('Tiếp tục với Google'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _showOAuthNotice('Facebook'),
+            icon: const Icon(Icons.facebook),
+            label: const Text('Tiếp tục với Facebook'),
+          ),
           const SizedBox(height: 12),
           TextButton(
             onPressed: () => context.go('/today'),

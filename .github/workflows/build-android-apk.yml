@@ -73,6 +73,13 @@ jobs:
                   1,
               )
 
+          if 'android.intent.action.VIEW' not in xml and '</manifest>' in xml:
+              xml = xml.replace(
+                  '</manifest>',
+                  '    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n    </queries>\n</manifest>',
+                  1,
+              )
+
           manifest_path.write_text(xml, encoding="utf-8")
 
           for gradle_name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
@@ -97,7 +104,7 @@ jobs:
       - name: Build Android APK
         env:
           API_BASE_URL: ${{ inputs.api_base_url || 'http://100.91.38.61:3000/api/v1' }}
-          ENABLE_DEV_LOGIN: ${{ inputs.enable_dev_login == false && 'false' || 'true' }}
+          ENABLE_DEV_LOGIN: ${{ github.event_name == 'push' && 'true' || (inputs.enable_dev_login && 'true' || 'false') }}
         run: |
           flutter build apk --release \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
