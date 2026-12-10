@@ -41,6 +41,9 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
         showControls: true,
         showFullscreenButton: true,
         mute: false,
+        privacyEnhancedMode: true,
+        interfaceLanguage: 'vi',
+        origin: 'https://vn.yogacommunity.yoga_community',
       ),
     );
   }
