@@ -76,7 +76,7 @@ jobs:
           if 'android.intent.action.VIEW' not in xml and '</manifest>' in xml:
               xml = xml.replace(
                   '</manifest>',
-                  '    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n    </queries>\n</manifest>',
+                  '    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n</manifest>',
                   1,
               )
 

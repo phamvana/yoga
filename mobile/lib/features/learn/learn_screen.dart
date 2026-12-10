@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/assets/pose_assets.dart';
 import '../auth/models/user_profile_model.dart';
 import 'providers/yoga_providers.dart';
 
@@ -130,13 +131,12 @@ class LearnScreen extends ConsumerWidget {
                           horizontal: 16,
                           vertical: 8,
                         ),
-                        leading: CircleAvatar(
-                          backgroundColor:
-                              theme.colorScheme.primary.withValues(alpha: 0.12),
-                          child: Icon(
-                            Icons.self_improvement,
-                            color: theme.colorScheme.primary,
-                          ),
+                        leading: PoseIllustration(
+                          slug: pose.slug,
+                          networkUrl: pose.coverUrl,
+                          width: 56,
+                          height: 56,
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         title: Text(
                           pose.nameVi,
