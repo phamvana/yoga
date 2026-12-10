@@ -11,7 +11,7 @@ on:
       api_base_url:
         description: 'Backend API Base URL (LAN: http://192.168.1.59:3000/api/v1 | Tailscale: http://100.91.38.61:3000/api/v1)'
         required: true
-        default: 'http://192.168.1.59:3000/api/v1'
+        default: 'http://100.91.38.61:3000/api/v1'
       enable_dev_login:
         description: 'Bật nút Đăng nhập thử nghiệm (Dev-only) trong APK test'
         required: true
@@ -48,7 +48,7 @@ jobs:
 
       - name: Configure Android manifest (INTERNET, label, cleartext HTTP for dev test) and minSdk 24
         env:
-          API_BASE_URL: ${{ inputs.api_base_url || 'http://192.168.1.59:3000/api/v1' }}
+          API_BASE_URL: ${{ inputs.api_base_url || 'http://100.91.38.61:3000/api/v1' }}
         run: |
           python3 - <<'PY'
           import os, re, pathlib
@@ -96,7 +96,7 @@ jobs:
 
       - name: Build Android APK
         env:
-          API_BASE_URL: ${{ inputs.api_base_url || 'http://192.168.1.59:3000/api/v1' }}
+          API_BASE_URL: ${{ inputs.api_base_url || 'http://100.91.38.61:3000/api/v1' }}
           ENABLE_DEV_LOGIN: ${{ inputs.enable_dev_login == false && 'false' || 'true' }}
         run: |
           flutter build apk --release \
