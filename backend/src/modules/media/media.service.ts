@@ -3,6 +3,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import {
   ALLOWED_IMAGE_MIME_TO_EXT,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -108,9 +110,79 @@ export class MediaService {
     };
   }
 
+  async saveLocalImageUpload(
+    purpose: 'pose' | 'program' | 'studio' | 'avatar',
+    contentType: string,
+    dataBase64: string,
+  ): Promise<{ storageKey: string; publicUrl: string; sizeBytes: number }> {
+    const ext = ALLOWED_IMAGE_MIME_TO_EXT[contentType];
+    if (!ext) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Chỉ hỗ trợ ảnh định dạng JPEG, PNG hoặc WebP',
+      });
+    }
+
+    const cleanedBase64 = dataBase64.replace(/^data:image\/[a-z+]+;base64,/i, '').trim();
+    const buffer = Buffer.from(cleanedBase64, 'base64');
+
+    if (buffer.length <= 0 || buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Dung lượng ảnh không hợp lệ (tối đa 5MB)',
+      });
+    }
+
+    if (!this.hasValidImageMagicBytes(buffer, ext)) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Nội dung tệp không khớp định dạng ảnh JPEG/PNG/WebP',
+      });
+    }
+
+    const uploadsRoot = path.resolve(__dirname, '..', '..', '..', '..', 'uploads', purpose);
+    await fs.mkdir(uploadsRoot, { recursive: true });
+    const fileName = `${randomUUID()}.${ext}`;
+    await fs.writeFile(path.join(uploadsRoot, fileName), buffer);
+
+    const storageKey = `/uploads/${purpose}/${fileName}`;
+    return {
+      storageKey,
+      publicUrl: storageKey,
+      sizeBytes: buffer.length,
+    };
+  }
+
+  private hasValidImageMagicBytes(buf: Buffer, ext: string): boolean {
+    if (buf.length < 12) return false;
+    if (ext === 'jpg') {
+      return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    }
+    if (ext === 'png') {
+      return (
+        buf[0] === 0x89 &&
+        buf[1] === 0x50 &&
+        buf[2] === 0x4e &&
+        buf[3] === 0x47
+      );
+    }
+    // WebP: RIFF....WEBP
+    return (
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+
   resolvePublicUrl(storageKey: string | null): string | null {
     if (!storageKey) {
       return null;
+    }
+    if (
+      storageKey.startsWith('http://') ||
+      storageKey.startsWith('https://') ||
+      storageKey.startsWith('/uploads/')
+    ) {
+      return storageKey;
     }
     return `${this.publicBaseUrl}/${storageKey.replace(/^\//, '')}`;
   }

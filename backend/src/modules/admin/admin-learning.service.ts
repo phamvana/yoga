@@ -405,6 +405,30 @@ export class AdminLearningService {
         }
       }
 
+      if (dto.programId !== undefined) {
+        await manager.delete(ProgramLesson, { lessonId: lesson.id });
+        if (dto.programId) {
+          const program = await manager.findOne(LearningProgram, {
+            where: { id: dto.programId },
+          });
+          if (program) {
+            const existingLinks = await manager.find(ProgramLesson, {
+              where: { programId: program.id },
+            });
+            const nextSeq =
+              existingLinks.reduce((max, item) => Math.max(max, item.sequenceNo), 0) + 1;
+            await manager.save(
+              manager.create(ProgramLesson, {
+                programId: program.id,
+                lessonId: lesson.id,
+                sequenceNo: nextSeq,
+                isRequired: true,
+              }),
+            );
+          }
+        }
+      }
+
       await manager.save(
         manager.create(AuditLog, {
           actorUserId,

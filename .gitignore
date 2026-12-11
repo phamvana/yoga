@@ -36,8 +36,9 @@ Thumbs.db
 .idea/
 *.iml
 
-# Local PostgreSQL cluster (non-Docker dev)
+# Local PostgreSQL cluster & dev uploads
 .local-pgdata/
 .local-backups/
 .local-pg.log
 .local-pgpass.tmp
+uploads/

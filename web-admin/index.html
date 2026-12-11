@@ -113,8 +113,8 @@
       <div class="tab-panel" id="tab-poses" hidden>
         <div class="panel-header">
           <div>
-            <h2>Thư viện Tư thế &amp; Hàng đợi duyệt</h2>
-            <p class="muted">Xem các tư thế hiện có và duyệt đề xuất mới từ Giáo viên.</p>
+            <h2>Quản lý Tư thế Yoga (CRUD &amp; Hình ảnh)</h2>
+            <p class="muted">Thêm mới, chỉnh sửa, tải ảnh minh họa trực tiếp từ máy, xóa và duyệt đề xuất từ Giáo viên.</p>
           </div>
           <div class="header-actions">
             <select id="poseStatusFilter" class="input input-sm">
@@ -124,9 +124,11 @@
               <option value="DRAFT">Nháp (DRAFT)</option>
               <option value="REJECTED">Từ chối (REJECTED)</option>
             </select>
+            <input type="search" id="poseSearchInput" class="input input-sm" placeholder="Tìm theo tên tư thế..." />
             <button type="button" class="btn btn-primary" id="newPoseBtn">+ Thêm tư thế mới</button>
           </div>
         </div>
+        <div class="stats-row" id="poseStats"></div>
         <div id="posesList" class="cards-grid"></div>
       </div>
 
@@ -343,14 +345,14 @@
           </label>
         </div>
 
-        <div class="form-row" id="lessonCreateOnlyRow">
+        <div class="form-row">
           <label>
-            <span>Gắn ngay vào Chương trình học (tuỳ chọn)</span>
+            <span>Gắn vào Chương trình học (để hiển thị trên App)</span>
             <select id="lessonProgramId" class="input">
               <option value="">— Chưa gắn chương trình —</option>
             </select>
           </label>
-          <label>
+          <label id="lessonCreateOnlyStatus">
             <span>Trạng thái ban đầu</span>
             <select id="lessonInitialStatus" class="input">
               <option value="PENDING">Chờ duyệt (PENDING)</option>
@@ -454,14 +456,36 @@
     </div>
   </div>
 
-  <!-- MODAL: Admin Pose Create -->
+  <!-- MODAL: Admin Pose Create/Edit -->
   <div class="modal-backdrop" id="poseModal" hidden>
     <div class="modal modal-lg">
       <div class="modal-header">
-        <h3>Thêm tư thế Yoga mới</h3>
+        <h3 id="poseModalTitle">Thêm tư thế Yoga mới</h3>
         <button type="button" class="icon-btn" data-close="poseModal" aria-label="Đóng">✕</button>
       </div>
       <form id="adminPoseForm" class="form modal-body">
+        <input type="hidden" id="aPoseId" />
+
+        <div class="image-upload-box">
+          <div class="image-upload-preview" id="aPoseImagePreview">
+            <span class="muted">Chưa có ảnh riêng (sẽ dùng ảnh mặc định nếu có)</span>
+          </div>
+          <div class="image-upload-controls">
+            <div class="header-actions">
+              <label class="btn btn-secondary btn-sm file-btn">
+                📷 Tải ảnh lên từ máy
+                <input type="file" id="aPoseImageFile" accept="image/jpeg,image/png,image/webp" hidden />
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearPoseImageBtn">✕ Xóa ảnh</button>
+              <span class="muted" id="aPoseUploadStatus"></span>
+            </div>
+            <label>
+              <span>Hoặc đường dẫn ảnh (tự điền sau khi tải lên, hoặc dán URL https://...)</span>
+              <input type="text" id="aPoseCoverKey" class="input" placeholder="/uploads/pose/... hoặc https://..." />
+            </label>
+          </div>
+        </div>
+
         <div class="form-row">
           <label>
             <span>Tên tư thế tiếng Việt *</span>
@@ -472,9 +496,9 @@
             <input type="text" id="aPoseSanskrit" class="input" />
           </label>
         </div>
-        <div class="form-row">
+        <div class="form-row three-col">
           <label>
-            <span>Slug *</span>
+            <span>Slug (không dấu) *</span>
             <input type="text" id="aPoseSlug" class="input" required />
           </label>
           <label>
@@ -486,14 +510,28 @@
               <option value="ADVANCED">Nâng cao</option>
             </select>
           </label>
+          <label>
+            <span>Danh mục tư thế</span>
+            <select id="aPoseCategoryId" class="input">
+              <option value="">— Chưa phân danh mục —</option>
+            </select>
+          </label>
         </div>
+
+        <div class="pose-builder">
+          <div class="pose-builder-header">
+            <span>Phong cách Yoga phù hợp</span>
+          </div>
+          <div id="aPoseStylesCheckboxes" class="chip-list"></div>
+        </div>
+
         <label>
           <span>Mô tả *</span>
           <textarea id="aPoseDesc" class="input" rows="2" required></textarea>
         </label>
         <label>
-          <span>Hướng dẫn từng bước *</span>
-          <textarea id="aPoseInst" class="input" rows="3" required></textarea>
+          <span>Hướng dẫn từng bước (mỗi bước 1 dòng để App đọc giọng nói từng bước) *</span>
+          <textarea id="aPoseInst" class="input" rows="4" required></textarea>
         </label>
         <div class="form-row">
           <label>
@@ -505,7 +543,23 @@
             <textarea id="aPosePrecautions" class="input" rows="2" required></textarea>
           </label>
         </div>
-        <label class="checkbox-inline">
+
+        <div class="form-row">
+          <label>
+            <span>Video hướng dẫn thêm (tuỳ chọn)</span>
+            <select id="aPoseVideoProvider" class="input">
+              <option value="">Không gắn video</option>
+              <option value="YOUTUBE">YouTube</option>
+              <option value="VIMEO">Vimeo</option>
+            </select>
+          </label>
+          <label>
+            <span>Link video YouTube/Vimeo (tuỳ chọn)</span>
+            <input type="url" id="aPoseVideoUrl" class="input" placeholder="https://www.youtube.com/watch?v=..." />
+          </label>
+        </div>
+
+        <label class="checkbox-inline" id="aPoseAutoApproveWrap">
           <input type="checkbox" id="aPoseAutoApprove" checked />
           <span>Tự động duyệt &amp; xuất bản ngay (APPROVED)</span>
         </label>

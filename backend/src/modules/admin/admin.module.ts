@@ -10,6 +10,7 @@ import { LessonPose } from '../learning/entities/lesson-pose.entity';
 import { Lesson } from '../learning/entities/lesson.entity';
 import { ProgramLesson } from '../learning/entities/program-lesson.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { MediaModule } from '../media/media.module';
 import { Studio } from '../studios/entities/studio.entity';
 import { TeacherCertificate } from '../teachers/entities/teacher-certificate.entity';
 import { TeacherProfile } from '../teachers/entities/teacher-profile.entity';
@@ -53,6 +54,7 @@ import { AdminYogaService } from './admin-yoga.service';
       AuditLog,
     ]),
     NotificationsModule,
+    MediaModule,
   ],
   controllers: [AdminYogaController, AdminModerationController],
   providers: [

@@ -318,3 +318,20 @@ export class RejectContentDto {
   @MaxLength(500)
   reason: string;
 }
+
+export class UploadAdminImageDto {
+  @ApiProperty({ enum: ['pose', 'program', 'studio', 'avatar'], default: 'pose' })
+  @IsOptional()
+  @IsIn(['pose', 'program', 'studio', 'avatar'])
+  purpose?: 'pose' | 'program' | 'studio' | 'avatar';
+
+  @ApiProperty({ example: 'image/jpeg' })
+  @IsString()
+  @IsIn(['image/jpeg', 'image/png', 'image/webp'])
+  contentType: string;
+
+  @ApiProperty({ description: 'Nội dung ảnh mã hóa Base64 (tối đa 5MB)' })
+  @IsString()
+  @IsNotEmpty()
+  dataBase64: string;
+}

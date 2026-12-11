@@ -263,6 +263,11 @@ export class UpdateLessonDto {
   @IsIn(['BEGINNER', 'BASIC', 'INTERMEDIATE', 'ADVANCED'])
   difficultyLevel?: ExperienceLevel;
 
+  @ApiPropertyOptional({ description: 'Gắn nhanh bài học vào một chương trình học (hoặc null để gỡ)' })
+  @IsOptional()
+  @IsUUID()
+  programId?: string | null;
+
   @ApiPropertyOptional({ type: [LessonPoseLinkDto] })
   @IsOptional()
   @IsArray()

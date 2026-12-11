@@ -1,5 +1,23 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_config.dart';
+
+String? resolvePoseMediaUrl(String? rawUrl) {
+  if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+  final trimmed = rawUrl.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/')) {
+    final uri = Uri.tryParse(AppConfig.apiBaseUrl);
+    if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+      final portPart = uri.hasPort ? ':${uri.port}' : '';
+      return '${uri.scheme}://${uri.host}$portPart$trimmed';
+    }
+  }
+  return trimmed;
+}
+
 const Set<String> _bundledPoseSlugs = {
   'tu-the-trai-nui-tadasana',
   'tu-the-em-be-balasana',
@@ -60,9 +78,10 @@ class PoseIllustration extends StatelessWidget {
         );
 
     Widget child;
-    if (networkUrl != null && networkUrl!.isNotEmpty) {
+    final resolvedUrl = resolvePoseMediaUrl(networkUrl);
+    if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
       child = Image.network(
-        networkUrl!,
+        resolvedUrl,
         width: width,
         height: height,
         fit: fit,

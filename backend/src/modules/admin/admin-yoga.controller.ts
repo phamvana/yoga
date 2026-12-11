@@ -21,6 +21,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RoleName } from '../../common/enums/role.enum';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { MediaService } from '../media/media.service';
 import { AdminLearningService } from './admin-learning.service';
 import { AdminYogaService } from './admin-yoga.service';
 import {
@@ -39,6 +40,7 @@ import {
   UpdateYogaCategoryDto,
   UpdateYogaPoseDto,
   UpdateYogaStyleDto,
+  UploadAdminImageDto,
 } from './dto/admin-yoga.dto';
 
 @ApiTags('Admin — Yoga Content & Approval')
@@ -50,7 +52,18 @@ export class AdminYogaController {
   constructor(
     private readonly adminYogaService: AdminYogaService,
     private readonly adminLearningService: AdminLearningService,
+    private readonly mediaService: MediaService,
   ) {}
+
+  @Post('media/upload')
+  @ApiOperation({ summary: '[Admin/Editor] Tải ảnh trực tiếp lên máy chủ (JPEG/PNG/WebP tối đa 5MB)' })
+  uploadAdminImage(@Body() dto: UploadAdminImageDto) {
+    return this.mediaService.saveLocalImageUpload(
+      dto.purpose ?? 'pose',
+      dto.contentType,
+      dto.dataBase64,
+    );
+  }
 
   @Post('yoga/categories')
   @ApiOperation({ summary: '[Admin/Editor] Tạo danh mục tư thế Yoga' })
@@ -113,6 +126,15 @@ export class AdminYogaController {
     @Body() dto: UpdateYogaPoseDto,
   ) {
     return this.adminYogaService.updatePose(user.id, id, dto);
+  }
+
+  @Delete('yoga/poses/:id')
+  @ApiOperation({ summary: '[Admin/Editor] Xóa tư thế Yoga' })
+  deletePose(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.adminYogaService.deletePose(user.id, id);
   }
 
   @Get('learning/programs')

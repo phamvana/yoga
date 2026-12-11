@@ -8,8 +8,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { assertAllowedVideoEmbedUrl } from '../../common/utils/media-validation.util';
 import { AuditLog } from '../audit/entities/audit-log.entity';
+import { LessonPose } from '../learning/entities/lesson-pose.entity';
 import { PoseMedia } from '../yoga/entities/pose-media.entity';
 import { PoseStyle } from '../yoga/entities/pose-style.entity';
+import { SavedPose } from '../yoga/entities/saved-pose.entity';
 import { YogaCategory } from '../yoga/entities/yoga-category.entity';
 import { ReviewStatus, YogaPose } from '../yoga/entities/yoga-pose.entity';
 import { YogaStyle } from '../yoga/entities/yoga-style.entity';
@@ -290,6 +292,35 @@ export class AdminYogaService {
       where: { id: pose.id },
       relations: { category: true, poseStyles: { style: true }, media: true },
     });
+  }
+
+  async deletePose(actorUserId: string, id: string) {
+    const pose = await this.poseRepository.findOne({ where: { id } });
+    if (!pose) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Không tìm thấy tư thế Yoga',
+      });
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(LessonPose, { poseId: pose.id });
+      await manager.delete(SavedPose, { poseId: pose.id });
+      await manager.delete(PoseStyle, { poseId: pose.id });
+      await manager.delete(PoseMedia, { poseId: pose.id });
+      await manager.delete(YogaPose, { id: pose.id });
+      await manager.save(
+        manager.create(AuditLog, {
+          actorUserId,
+          action: 'YOGA_POSE_DELETED',
+          entityType: 'yoga_poses',
+          entityId: pose.id,
+          metadata: { slug: pose.slug, nameVi: pose.nameVi },
+        }),
+      );
+    });
+
+    return { id: pose.id, deleted: true };
   }
 
   async approveContent(actorUserId: string, type: string, id: string) {

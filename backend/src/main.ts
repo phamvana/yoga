@@ -15,6 +15,9 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
+  app.use(express.json({ limit: '8mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '8mb' }));
+
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -22,7 +25,7 @@ async function bootstrap(): Promise<void> {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'", "'unsafe-inline'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:', 'https://i.ytimg.com', 'https://img.youtube.com'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'http:'],
           connectSrc: ["'self'"],
           upgradeInsecureRequests: null,
         },
@@ -32,6 +35,17 @@ async function bootstrap(): Promise<void> {
       originAgentCluster: false,
     }),
   );
+
+  // Serve uploaded images at /uploads
+  const uploadsDir = path.resolve(__dirname, '..', '..', 'uploads');
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  app.use('/uploads', express.static(uploadsDir));
+
+  // Serve bundled pose illustrations for Web-Admin preview at /bundled-poses
+  const bundledPosesDir = path.resolve(__dirname, '..', '..', 'mobile', 'assets', 'poses');
+  if (fs.existsSync(bundledPosesDir)) {
+    app.use('/bundled-poses', express.static(bundledPosesDir));
+  }
 
   // Serve Web-Admin & Teacher/Studio Portal at /admin
   const webAdminDir = path.resolve(__dirname, '..', '..', 'web-admin');

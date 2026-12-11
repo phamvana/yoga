@@ -10,11 +10,43 @@
     lessons: [],
     programs: [],
     poses: [],
+    categories: [],
+    styles: [],
     adminTeachers: [],
     adminStudios: [],
     myTeacher: null,
     myStudios: [],
   };
+
+  const BUNDLED_POSE_SLUGS = new Set([
+    'tu-the-trai-nui-tadasana',
+    'tu-the-em-be-balasana',
+    'tu-the-meo-bo-marjaryasana-bitilasana',
+    'tu-the-cho-up-mat-adho-mukha-svanasana',
+    'tu-the-ran-ho-mang-bhujangasana',
+    'tu-the-chien-binh-1-virabhadrasana-i',
+    'tu-the-chien-binh-2-virabhadrasana-ii',
+    'tu-the-tam-giac-trikonasana',
+    'tu-the-cai-cay-vrikshasana',
+    'tu-the-canh-buom-baddha-konasana',
+    'tu-the-ngoi-gap-nguoi-paschimottanasana',
+    'tu-the-cay-cau-setu-bandhasana',
+    'tu-the-xac-chet-savasana',
+    'tu-the-con-qua-bakasana',
+  ]);
+
+  function resolvePosePreviewUrl(pose) {
+    const key = pose?.coverStorageKey;
+    if (key) {
+      if (key.startsWith('http://') || key.startsWith('https://') || key.startsWith('/uploads/')) {
+        return key;
+      }
+    }
+    if (pose?.slug && BUNDLED_POSE_SLUGS.has(pose.slug)) {
+      return `/bundled-poses/${pose.slug}.jpg`;
+    }
+    return null;
+  }
 
   const DIFF_LABELS = {
     BEGINNER: 'Mới bắt đầu',
@@ -177,6 +209,7 @@
     try {
       if (state.roleMode === 'ADMIN') {
         await Promise.all([
+          loadAdminCatalogMeta(),
           loadAdminLessons(),
           loadAdminPrograms(),
           loadAdminPoses(),
@@ -254,7 +287,7 @@
               ${l.videoUrl ? `<a href="${escapeHtml(l.videoUrl)}" target="_blank" rel="noopener">Mở video ↗</a>` : ''}
             </div>
             <p class="item-body">${escapeHtml(l.summary || l.content.slice(0, 140))}</p>
-            ${programsHtml ? `<div class="chip-list">${programsHtml}</div>` : ''}
+            <div class="chip-list">${programsHtml || '<span class="chip chip-warn">⚠️ Chưa gắn chương trình (chưa hiện trên App)</span>'}</div>
             ${posesHtml ? `<div class="chip-list">${posesHtml}</div>` : ''}
             <div class="card-actions">
               <button type="button" class="btn btn-sm btn-secondary" data-action="edit-lesson" data-id="${l.id}">✏️ Sửa</button>
@@ -326,7 +359,7 @@
     $('lessonDifficulty').value = lesson ? lesson.difficultyLevel : 'BEGINNER';
 
     const isCreate = !lesson;
-    $('lessonCreateOnlyRow').hidden = !isCreate;
+    $('lessonCreateOnlyStatus').hidden = !isCreate;
     $('lessonAutoApproveWrap').hidden = !isCreate;
     $('lessonAutoApprove').checked = true;
 
@@ -336,6 +369,9 @@
       state.programs
         .map((p) => `<option value="${p.id}">${escapeHtml(p.title)}</option>`)
         .join('');
+    if (lesson && lesson.programs && lesson.programs.length > 0) {
+      progSelect.value = lesson.programs[0].programId;
+    }
 
     $('lessonPoseRows').innerHTML = '';
     if (lesson && lesson.poses && lesson.poses.length > 0) {
@@ -378,9 +414,9 @@
     }
 
     try {
+      const selectedProgramId = $('lessonProgramId').value;
       if (!id) {
-        const programId = $('lessonProgramId').value;
-        if (programId) payload.programId = programId;
+        if (selectedProgramId) payload.programId = selectedProgramId;
         payload.initialStatus = $('lessonInitialStatus').value;
         const created = await api('/admin/learning/lessons', {
           method: 'POST',
@@ -391,6 +427,7 @@
         }
         showToast('Đã tạo bài học mới thành công!');
       } else {
+        payload.programId = selectedProgramId || null;
         await api(`/admin/learning/lessons/${id}`, {
           method: 'PATCH',
           body: payload,
@@ -534,7 +571,21 @@
     }
   }
 
-  // ==================== ADMIN: POSES ====================
+  // ==================== ADMIN: CATALOG META & POSES (FULL CRUD + IMAGE UPLOAD) ====================
+  async function loadAdminCatalogMeta() {
+    try {
+      const [categories, styles] = await Promise.all([
+        api('/yoga/categories'),
+        api('/yoga/styles'),
+      ]);
+      state.categories = Array.isArray(categories) ? categories : [];
+      state.styles = Array.isArray(styles) ? styles : [];
+    } catch {
+      state.categories = [];
+      state.styles = [];
+    }
+  }
+
   async function loadAdminPoses() {
     const status = $('poseStatusFilter').value;
     const qs = status ? `?reviewStatus=${encodeURIComponent(status)}` : '';
@@ -543,61 +594,240 @@
   }
 
   function renderAdminPoses() {
+    const search = ($('poseSearchInput')?.value || '').trim().toLowerCase();
+    const list = state.poses.filter(
+      (p) =>
+        !search ||
+        (p.nameVi || '').toLowerCase().includes(search) ||
+        (p.sanskritName || '').toLowerCase().includes(search) ||
+        (p.slug || '').toLowerCase().includes(search),
+    );
+
+    const approvedCount = state.poses.filter((p) => p.reviewStatus === 'APPROVED').length;
+    const withImageCount = state.poses.filter((p) => Boolean(resolvePosePreviewUrl(p))).length;
+    $('poseStats').innerHTML = `
+      <div class="stat-card"><div class="stat-value">${state.poses.length}</div><div class="stat-label">Tổng số tư thế</div></div>
+      <div class="stat-card"><div class="stat-value">${approvedCount}</div><div class="stat-label">Đã xuất bản trên App</div></div>
+      <div class="stat-card"><div class="stat-value">${withImageCount}</div><div class="stat-label">Tư thế đã có hình ảnh</div></div>
+    `;
+
     const container = $('posesList');
-    if (state.poses.length === 0) {
-      container.innerHTML = '<div class="empty-state">Chưa có tư thế nào.</div>';
+    if (list.length === 0) {
+      container.innerHTML = '<div class="empty-state">Chưa có tư thế nào khớp bộ lọc.</div>';
       return;
     }
 
-    container.innerHTML = state.poses
-      .map(
-        (p) => `
-        <article class="item-card">
-          <div class="item-head">
-            <div>
-              <h3 class="item-title">${escapeHtml(p.nameVi)}</h3>
-              <div class="muted">${escapeHtml(p.sanskritName || p.slug)}</div>
+    container.innerHTML = list
+      .map((p) => {
+        const imgUrl = resolvePosePreviewUrl(p);
+        const stylesHtml = (p.poseStyles || [])
+          .map((ps) => ps.style?.nameVi)
+          .filter(Boolean)
+          .map((name) => `<span class="chip">${escapeHtml(name)}</span>`)
+          .join('');
+        const thumbHtml = imgUrl
+          ? `<div class="pose-thumb"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(p.nameVi)}" /></div>`
+          : '<div class="pose-thumb"><span class="muted">Chưa có hình minh họa</span></div>';
+
+        return `
+          <article class="item-card">
+            ${thumbHtml}
+            <div class="item-head">
+              <div>
+                <h3 class="item-title">${escapeHtml(p.nameVi)}</h3>
+                <div class="muted">${escapeHtml(p.sanskritName || p.slug)}</div>
+              </div>
+              ${badgeHtml(p.reviewStatus)}
             </div>
-            ${badgeHtml(p.reviewStatus)}
-          </div>
-          <div class="item-meta">
-            <span>📊 ${escapeHtml(DIFF_LABELS[p.difficultyLevel] || p.difficultyLevel)}</span>
-          </div>
-          <p class="item-body">${escapeHtml(p.description || '')}</p>
-          <div class="card-actions">
-            ${p.reviewStatus !== 'APPROVED' ? `<button type="button" class="btn btn-sm btn-primary" data-action="approve-pose" data-id="${p.id}">✓ Duyệt xuất bản</button>` : ''}
-            ${p.reviewStatus !== 'REJECTED' ? `<button type="button" class="btn btn-sm btn-warning" data-action="reject-pose" data-id="${p.id}">✕ Từ chối</button>` : ''}
-          </div>
-        </article>
-      `,
-      )
+            <div class="item-meta">
+              <span>📊 ${escapeHtml(DIFF_LABELS[p.difficultyLevel] || p.difficultyLevel)}</span>
+              ${p.category?.nameVi ? `<span>📂 ${escapeHtml(p.category.nameVi)}</span>` : ''}
+            </div>
+            <p class="item-body">${escapeHtml(p.description || '')}</p>
+            ${stylesHtml ? `<div class="chip-list">${stylesHtml}</div>` : ''}
+            <div class="card-actions">
+              <button type="button" class="btn btn-sm btn-secondary" data-action="edit-pose" data-id="${p.id}">✏️ Sửa &amp; Ảnh</button>
+              ${p.reviewStatus !== 'APPROVED' ? `<button type="button" class="btn btn-sm btn-primary" data-action="approve-pose" data-id="${p.id}">✓ Duyệt</button>` : ''}
+              ${p.reviewStatus !== 'REJECTED' ? `<button type="button" class="btn btn-sm btn-warning" data-action="reject-pose" data-id="${p.id}">✕ Từ chối</button>` : ''}
+              <button type="button" class="btn btn-sm btn-danger" data-action="delete-pose" data-id="${p.id}">🗑️ Xóa</button>
+            </div>
+          </article>
+        `;
+      })
       .join('');
+  }
+
+  function renderPoseImagePreview(coverKey, slug = '') {
+    const box = $('aPoseImagePreview');
+    const url =
+      coverKey && (coverKey.startsWith('http://') || coverKey.startsWith('https://') || coverKey.startsWith('/uploads/'))
+        ? coverKey
+        : slug && BUNDLED_POSE_SLUGS.has(slug)
+          ? `/bundled-poses/${slug}.jpg`
+          : null;
+
+    if (!url) {
+      box.innerHTML = '<span class="muted">Chưa có ảnh minh họa</span>';
+      return;
+    }
+    box.innerHTML = `<img src="${escapeHtml(url)}" alt="Ảnh minh họa tư thế" />`;
+  }
+
+  function openPoseModal(pose = null) {
+    $('adminPoseForm').reset();
+    $('aPoseId').value = pose ? pose.id : '';
+    $('poseModalTitle').textContent = pose ? `Chỉnh sửa tư thế: ${pose.nameVi}` : 'Thêm tư thế Yoga mới';
+    $('aPoseNameVi').value = pose ? pose.nameVi : '';
+    $('aPoseSanskrit').value = pose?.sanskritName || '';
+    $('aPoseSlug').value = pose ? pose.slug : '';
+    $('aPoseSlug').disabled = Boolean(pose);
+    $('aPoseDifficulty').value = pose ? pose.difficultyLevel : 'BEGINNER';
+    $('aPoseDesc').value = pose ? pose.description : '';
+    $('aPoseInst').value = pose ? pose.instructions : '';
+    $('aPoseBenefits').value = pose?.benefits || '';
+    $('aPosePrecautions').value = pose ? pose.precautions : '';
+    $('aPoseCoverKey').value = pose?.coverStorageKey || '';
+    $('aPoseUploadStatus').textContent = '';
+
+    const catSelect = $('aPoseCategoryId');
+    catSelect.innerHTML =
+      '<option value="">— Chưa phân danh mục —</option>' +
+      state.categories
+        .map((c) => `<option value="${c.id}">${escapeHtml(c.nameVi)}</option>`)
+        .join('');
+    catSelect.value = pose?.categoryId || pose?.category?.id || '';
+
+    const selectedStyleIds = new Set(
+      (pose?.poseStyles || []).map((ps) => ps.styleId || ps.style?.id).filter(Boolean),
+    );
+    $('aPoseStylesCheckboxes').innerHTML = state.styles.length
+      ? state.styles
+          .map(
+            (st) => `
+          <label class="style-check">
+            <input type="checkbox" class="pose-style-cb" value="${st.id}" ${selectedStyleIds.has(st.id) ? 'checked' : ''} />
+            <span>${escapeHtml(st.nameVi)}</span>
+          </label>
+        `,
+          )
+          .join('')
+      : '<span class="muted">Không có danh sách phong cách</span>';
+
+    const existingVideo = (pose?.media || []).find((m) => m.mediaType === 'VIDEO');
+    $('aPoseVideoProvider').value = existingVideo?.externalProvider || '';
+    $('aPoseVideoUrl').value = existingVideo?.externalUrl || '';
+
+    $('aPoseAutoApproveWrap').hidden = Boolean(pose);
+    $('aPoseAutoApprove').checked = true;
+
+    renderPoseImagePreview(pose?.coverStorageKey || '', pose?.slug || '');
+    openModal('poseModal');
+  }
+
+  async function handlePoseImageFileSelected(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      showToast('Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Ảnh vượt quá 5MB, vui lòng chọn ảnh nhẹ hơn.', 'error');
+      return;
+    }
+
+    $('aPoseUploadStatus').textContent = 'Đang tải ảnh lên...';
+    try {
+      const dataBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Không đọc được tệp ảnh'));
+        reader.readAsDataURL(file);
+      });
+
+      const uploaded = await api('/admin/media/upload', {
+        method: 'POST',
+        body: {
+          purpose: 'pose',
+          contentType: file.type,
+          dataBase64,
+        },
+      });
+      $('aPoseCoverKey').value = uploaded.storageKey;
+      renderPoseImagePreview(uploaded.storageKey, $('aPoseSlug').value);
+      $('aPoseUploadStatus').textContent = `✓ Đã tải lên (${Math.round(uploaded.sizeBytes / 1024)} KB)`;
+      showToast('Đã tải ảnh tư thế lên máy chủ!');
+    } catch (err) {
+      $('aPoseUploadStatus').textContent = '';
+      showToast(err.message, 'error');
+    } finally {
+      e.target.value = '';
+    }
   }
 
   async function handleAdminPoseSubmit(e) {
     e.preventDefault();
-    try {
-      const created = await api('/admin/yoga/poses', {
-        method: 'POST',
-        body: {
-          nameVi: $('aPoseNameVi').value.trim(),
-          sanskritName: $('aPoseSanskrit').value.trim() || undefined,
-          slug: $('aPoseSlug').value.trim(),
-          difficultyLevel: $('aPoseDifficulty').value,
-          description: $('aPoseDesc').value.trim(),
-          instructions: $('aPoseInst').value.trim(),
-          benefits: $('aPoseBenefits').value.trim() || undefined,
-          precautions: $('aPosePrecautions').value.trim(),
-          initialStatus: 'PENDING',
-        },
+    const id = $('aPoseId').value;
+    const categoryId = $('aPoseCategoryId').value;
+    const styleIds = Array.from(document.querySelectorAll('.pose-style-cb:checked')).map(
+      (cb) => cb.value,
+    );
+    const coverStorageKey = $('aPoseCoverKey').value.trim();
+    const videoProvider = $('aPoseVideoProvider').value;
+    const videoUrl = $('aPoseVideoUrl').value.trim();
+
+    const media = [];
+    if (coverStorageKey) {
+      media.push({
+        mediaType: 'IMAGE',
+        storageKey: coverStorageKey,
+        sortOrder: 0,
       });
-      if ($('aPoseAutoApprove').checked && created?.id) {
-        await api(`/admin/content/pose/${created.id}/approve`, { method: 'POST' });
+    }
+    if (videoUrl && videoProvider) {
+      media.push({
+        mediaType: 'VIDEO',
+        externalProvider: videoProvider,
+        externalUrl: videoUrl,
+        sortOrder: 1,
+      });
+    }
+
+    const payload = {
+      nameVi: $('aPoseNameVi').value.trim(),
+      sanskritName: $('aPoseSanskrit').value.trim() || undefined,
+      difficultyLevel: $('aPoseDifficulty').value,
+      categoryId: categoryId || (id ? null : undefined),
+      description: $('aPoseDesc').value.trim(),
+      instructions: $('aPoseInst').value.trim(),
+      benefits: $('aPoseBenefits').value.trim() || undefined,
+      precautions: $('aPosePrecautions').value.trim(),
+      coverStorageKey: coverStorageKey || (id ? null : undefined),
+      styleIds,
+      media,
+    };
+
+    try {
+      if (!id) {
+        payload.slug = $('aPoseSlug').value.trim();
+        payload.initialStatus = 'PENDING';
+        const created = await api('/admin/yoga/poses', {
+          method: 'POST',
+          body: payload,
+        });
+        if ($('aPoseAutoApprove').checked && created?.id) {
+          await api(`/admin/content/pose/${created.id}/approve`, { method: 'POST' });
+        }
+        showToast('Đã tạo tư thế Yoga mới!');
+      } else {
+        await api(`/admin/yoga/poses/${id}`, {
+          method: 'PATCH',
+          body: payload,
+        });
+        showToast('Đã cập nhật tư thế & hình ảnh!');
       }
       closeModal('poseModal');
-      $('adminPoseForm').reset();
       await loadAdminPoses();
-      showToast('Đã tạo tư thế Yoga mới!');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -890,6 +1120,9 @@
         await api(`/admin/learning/programs/${id}`, { method: 'DELETE' });
         showToast('Đã xóa chương trình học!');
         await Promise.all([loadAdminPrograms(), loadAdminLessons()]);
+      } else if (action === 'edit-pose') {
+        const pose = state.poses.find((x) => x.id === id);
+        if (pose) openPoseModal(pose);
       } else if (action === 'approve-pose') {
         await api(`/admin/content/pose/${id}/approve`, { method: 'POST' });
         showToast('Đã duyệt tư thế Yoga!');
@@ -900,6 +1133,11 @@
         await api(`/admin/content/pose/${id}/reject`, { method: 'POST', body: { reason } });
         showToast('Đã từ chối tư thế.');
         await loadAdminPoses();
+      } else if (action === 'delete-pose') {
+        if (!window.confirm('Bạn có chắc chắn muốn xóa tư thế Yoga này?')) return;
+        await api(`/admin/yoga/poses/${id}`, { method: 'DELETE' });
+        showToast('Đã xóa tư thế Yoga!');
+        await Promise.all([loadAdminPoses(), loadAdminLessons()]);
       } else if (action === 'verify-cert') {
         await api(`/admin/teachers/${actionBtn.dataset.teacherId}/certificates/${actionBtn.dataset.certId}`, {
           method: 'PATCH',
@@ -954,9 +1192,19 @@
   $('programForm').addEventListener('submit', handleProgramSubmit);
 
   $('poseStatusFilter').addEventListener('change', loadAdminPoses);
-  $('newPoseBtn').addEventListener('click', () => openModal('poseModal'));
+  $('poseSearchInput').addEventListener('input', renderAdminPoses);
+  $('newPoseBtn').addEventListener('click', () => openPoseModal(null));
   $('aPoseNameVi').addEventListener('input', (e) => {
-    $('aPoseSlug').value = slugifyVi(e.target.value);
+    if (!$('aPoseId').value) $('aPoseSlug').value = slugifyVi(e.target.value);
+  });
+  $('aPoseImageFile').addEventListener('change', handlePoseImageFileSelected);
+  $('aPoseCoverKey').addEventListener('input', (e) => {
+    renderPoseImagePreview(e.target.value.trim(), $('aPoseSlug').value);
+  });
+  $('clearPoseImageBtn').addEventListener('click', () => {
+    $('aPoseCoverKey').value = '';
+    $('aPoseUploadStatus').textContent = '';
+    renderPoseImagePreview('', $('aPoseSlug').value);
   });
   $('adminPoseForm').addEventListener('submit', handleAdminPoseSubmit);
 
