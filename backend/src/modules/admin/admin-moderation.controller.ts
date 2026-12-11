@@ -81,6 +81,13 @@ export class AdminModerationController {
     return this.moderationService.setUserRoles(user.id, id, dto.roles);
   }
 
+  @Get('teachers')
+  @Roles(RoleName.ADMIN)
+  @ApiOperation({ summary: '[Admin] Danh sách hồ sơ giáo viên & chứng chỉ chờ xác minh' })
+  listTeachersForReview() {
+    return this.verificationService.listTeachersForReview();
+  }
+
   @Patch('teachers/:id/certificates/:certId')
   @Roles(RoleName.ADMIN)
   @ApiOperation({ summary: '[Admin] Xác minh hoặc từ chối chứng chỉ giáo viên (cấp huy hiệu VERIFIED)' })
@@ -96,6 +103,13 @@ export class AdminModerationController {
       certId,
       dto,
     );
+  }
+
+  @Get('studios')
+  @Roles(RoleName.ADMIN)
+  @ApiOperation({ summary: '[Admin] Danh sách toàn bộ hồ sơ phòng tập (mọi trạng thái)' })
+  listStudiosForReview(@Query('status') status?: string) {
+    return this.verificationService.listStudiosForReview(status);
   }
 
   @Patch('studios/:id/status')

@@ -116,7 +116,10 @@ describe('AuthService (Phase 2 Security & Sessions)', () => {
 
   it('strictly forbids dev-login when NODE_ENV is not development or ENABLE_DEV_AUTH is not true', async () => {
     await expect(
-      service.loginDevAccount('Tester', {}),
+      service.loginDevAccount('Tester', 'USER', {}),
+    ).rejects.toThrow();
+    await expect(
+      service.loginDevAccount('Admin Tester', 'ADMIN', {}),
     ).rejects.toThrow();
   });
 });

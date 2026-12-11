@@ -24,6 +24,71 @@ export class AdminVerificationService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  async listTeachersForReview() {
+    const teachers = await this.teacherProfileRepository.find({
+      relations: {
+        user: { profile: true },
+        certificates: true,
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    return teachers.map((tp) => ({
+      id: tp.id,
+      userId: tp.userId,
+      displayName: tp.user?.displayName ?? 'Giáo viên',
+      email: tp.user?.email ?? null,
+      city: tp.user?.profile?.city ?? null,
+      introduction: tp.introduction,
+      experienceYears: tp.experienceYears,
+      teachingLanguages: tp.teachingLanguages,
+      verificationStatus: tp.verificationStatus,
+      isVerifiedBadge: tp.verificationStatus === 'VERIFIED',
+      createdAt: tp.createdAt,
+      certificates: (tp.certificates ?? [])
+        .slice()
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((c) => ({
+          id: c.id,
+          certificateName: c.certificateName,
+          issuingOrganization: c.issuingOrganization,
+          issueDate: c.issueDate,
+          expiryDate: c.expiryDate,
+          documentStorageKey: c.documentStorageKey,
+          verificationStatus: c.verificationStatus,
+          reviewedAt: c.reviewedAt,
+          createdAt: c.createdAt,
+        })),
+    }));
+  }
+
+  async listStudiosForReview(status?: string) {
+    const where = status ? { status: status as any } : {};
+    const studios = await this.studioRepository.find({
+      where,
+      relations: { owner: true },
+      order: { createdAt: 'DESC' },
+    });
+
+    return studios.map((s) => ({
+      id: s.id,
+      ownerUserId: s.ownerUserId,
+      ownerName: s.owner?.displayName ?? null,
+      ownerEmail: s.owner?.email ?? null,
+      name: s.name,
+      description: s.description,
+      address: s.address,
+      city: s.city,
+      phone: s.phone,
+      email: s.email,
+      website: s.website,
+      status: s.status,
+      isVerified: s.status === 'VERIFIED',
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    }));
+  }
+
   async reviewTeacherCertificate(
     actorUserId: string,
     teacherProfileId: string,

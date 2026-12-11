@@ -71,6 +71,7 @@ export class AuthService {
 
   async loginDevAccount(
     displayName: string | undefined,
+    role: 'USER' | 'TEACHER' | 'STUDIO_OWNER' | 'ADMIN',
     meta: SessionClientMeta,
   ): Promise<AuthTokenResponse> {
     const nodeEnv = this.configService.get<string>('NODE_ENV');
@@ -83,17 +84,96 @@ export class AuthService {
       });
     }
 
-    return this.authenticateVerifiedIdentity(
+    const presets: Record<
+      'USER' | 'TEACHER' | 'STUDIO_OWNER' | 'ADMIN',
       {
-        provider: 'GOOGLE',
+        providerUserId: string;
+        email: string;
+        defaultName: string;
+        roles: RoleName[];
+      }
+    > = {
+      USER: {
         providerUserId: 'local-dev-android-tester',
         email: 'dev.tester@yogacommunity.local',
+        defaultName: 'Anh Á (Học viên)',
+        roles: [RoleName.USER],
+      },
+      TEACHER: {
+        providerUserId: 'local-dev-teacher',
+        email: 'dev.teacher@yogacommunity.local',
+        defaultName: 'Anh Á (Giáo viên Yoga)',
+        roles: [RoleName.USER, RoleName.TEACHER],
+      },
+      STUDIO_OWNER: {
+        providerUserId: 'local-dev-studio-owner',
+        email: 'dev.studio@yogacommunity.local',
+        defaultName: 'Anh Á (Chủ phòng tập)',
+        roles: [RoleName.USER, RoleName.STUDIO_OWNER],
+      },
+      ADMIN: {
+        providerUserId: 'local-dev-admin',
+        email: 'dev.admin@yogacommunity.local',
+        defaultName: 'Anh Á (Quản trị viên)',
+        roles: [
+          RoleName.USER,
+          RoleName.ADMIN,
+          RoleName.CONTENT_EDITOR,
+          RoleName.MODERATOR,
+        ],
+      },
+    };
+
+    const preset = presets[role] ?? presets.USER;
+    const authRes = await this.authenticateVerifiedIdentity(
+      {
+        provider: 'GOOGLE',
+        providerUserId: preset.providerUserId,
+        email: preset.email,
         emailVerified: true,
-        displayName: displayName?.trim() || 'Người tập thử nghiệm',
+        displayName: displayName?.trim() || preset.defaultName,
         avatarUrl: null,
       },
       meta,
     );
+
+    await this.ensureRolesAssigned(authRes.user.id, preset.roles);
+    const updatedRoles = await this.getUserRoleNames(authRes.user.id);
+    return {
+      ...authRes,
+      user: {
+        ...authRes.user,
+        roles: updatedRoles,
+      },
+    };
+  }
+
+  private async ensureRolesAssigned(userId: string, roleNames: RoleName[]): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      for (const roleName of roleNames) {
+        let roleEntity = await manager.findOne(Role, { where: { name: roleName } });
+        if (!roleEntity) {
+          roleEntity = await manager.save(
+            manager.create(Role, {
+              name: roleName,
+              description: `Vai trò ${roleName}`,
+            }),
+          );
+        }
+
+        const existingLink = await manager.findOne(UserRole, {
+          where: { userId, roleId: roleEntity.id },
+        });
+        if (!existingLink) {
+          await manager.save(
+            manager.create(UserRole, {
+              userId,
+              roleId: roleEntity.id,
+            }),
+          );
+        }
+      }
+    });
   }
 
   async authenticateVerifiedIdentity(

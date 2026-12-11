@@ -37,6 +37,15 @@ export class TeachersController {
     return this.teachersService.listTeachers(query);
   }
 
+  @Get('me')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleName.TEACHER, RoleName.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '[Teacher] Xem hồ sơ giảng dạy, chứng chỉ và tư thế đã đề xuất của tôi' })
+  getMyWorkspace(@CurrentUser() user: AuthenticatedUser) {
+    return this.teachersService.getMyTeacherWorkspace(user.id);
+  }
+
   @Patch('me')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RoleName.TEACHER, RoleName.ADMIN)

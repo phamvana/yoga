@@ -41,12 +41,14 @@ class AuthNotifier extends Notifier<AuthState> {
     required String experienceLevel,
     required List<String> goals,
     required List<String> preferredStyles,
+    String role = 'USER',
     String? displayName,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await _repo.loginDev(
-        displayName: displayName ?? 'Anh Á',
+        displayName: displayName,
+        role: role,
         deviceName: 'Android Real Device',
       );
       final updated = await _repo.updateMyProfile(

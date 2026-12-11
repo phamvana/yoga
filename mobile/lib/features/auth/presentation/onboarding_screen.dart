@@ -18,8 +18,16 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _acceptedTerms = false;
   String _selectedLevel = 'BEGINNER';
+  String _selectedDevRole = 'USER';
   final Set<String> _selectedGoals = {'stress_relief'};
   final Set<String> _selectedStyles = {'hatha-yoga'};
+
+  static const Map<String, String> _devRoleLabels = {
+    'USER': 'Học viên',
+    'TEACHER': 'Giáo viên',
+    'STUDIO_OWNER': 'Chủ phòng tập',
+    'ADMIN': 'Quản trị viên',
+  };
 
   void _showOAuthNotice(String providerName) {
     if (!_acceptedTerms) {
@@ -150,6 +158,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 12),
 
           if (AppConfig.enableDevLogin) ...[
+            Text(
+              'Chọn vai trò trải nghiệm (Bản thử nghiệm)',
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _devRoleLabels.entries.map((entry) {
+                return ChoiceChip(
+                  label: Text(entry.value),
+                  selected: _selectedDevRole == entry.key,
+                  onSelected: (_) => setState(() => _selectedDevRole = entry.key),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () async {
                 if (!_acceptedTerms) {
@@ -162,6 +187,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       experienceLevel: _selectedLevel,
                       goals: _selectedGoals.toList(),
                       preferredStyles: _selectedStyles.toList(),
+                      role: _selectedDevRole,
                     );
                 if (!context.mounted) return;
                 if (ok) {
@@ -169,12 +195,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ref.invalidate(notificationsProvider);
                   ref.invalidate(practiceLogsProvider);
                   ref.invalidate(practiceSummaryProvider);
+                  final label = _devRoleLabels[_selectedDevRole] ?? _selectedDevRole;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Đăng nhập thử nghiệm thành công!'),
+                    SnackBar(
+                      content: Text('Đã đăng nhập vai trò: $label!'),
                     ),
                   );
-                  context.go('/today');
+                  if (_selectedDevRole == 'TEACHER') {
+                    context.go('/profile');
+                  } else if (_selectedDevRole == 'STUDIO_OWNER') {
+                    context.go('/profile');
+                  } else {
+                    context.go('/today');
+                  }
                 } else {
                   final err = ref.read(authProvider).errorMessage ??
                       'Không thể kết nối máy chủ.';
@@ -184,7 +217,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 }
               },
               icon: const Icon(Icons.bolt),
-              label: const Text('Đăng nhập nhanh (Bản thử nghiệm)'),
+              label: Text(
+                'Đăng nhập nhanh (${_devRoleLabels[_selectedDevRole] ?? _selectedDevRole})',
+              ),
             ),
             const SizedBox(height: 10),
           ],

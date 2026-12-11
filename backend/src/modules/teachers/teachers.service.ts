@@ -114,6 +114,59 @@ export class TeachersService {
     };
   }
 
+  async getMyTeacherWorkspace(userId: string) {
+    const tp = await this.teacherProfileRepository.findOne({
+      where: { userId },
+      relations: {
+        user: { profile: true },
+        certificates: true,
+      },
+    });
+
+    const submittedPoses = await this.poseRepository.find({
+      where: { createdBy: userId },
+      order: { createdAt: 'DESC' },
+      take: 30,
+    });
+
+    return {
+      profile: tp
+        ? {
+            id: tp.id,
+            userId: tp.userId,
+            displayName: tp.user?.displayName ?? null,
+            city: tp.user?.profile?.city ?? null,
+            introduction: tp.introduction,
+            experienceYears: tp.experienceYears,
+            teachingLanguages: tp.teachingLanguages,
+            verificationStatus: tp.verificationStatus,
+            isVerifiedBadge: tp.verificationStatus === 'VERIFIED',
+            certificates: (tp.certificates ?? [])
+              .slice()
+              .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+              .map((c) => ({
+                id: c.id,
+                certificateName: c.certificateName,
+                issuingOrganization: c.issuingOrganization,
+                issueDate: c.issueDate,
+                expiryDate: c.expiryDate,
+                verificationStatus: c.verificationStatus,
+                createdAt: c.createdAt,
+              })),
+          }
+        : null,
+      submittedPoses: submittedPoses.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        nameVi: p.nameVi,
+        sanskritName: p.sanskritName,
+        difficultyLevel: p.difficultyLevel,
+        reviewStatus: p.reviewStatus,
+        createdAt: p.createdAt,
+      })),
+    };
+  }
+
   async upsertMyProfile(userId: string, dto: UpsertTeacherProfileDto) {
     let profile = await this.teacherProfileRepository.findOne({
       where: { userId },

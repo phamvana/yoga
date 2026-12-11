@@ -204,6 +204,17 @@ export class CreateLessonDto {
   @IsIn(['DRAFT', 'PENDING'])
   initialStatus?: 'DRAFT' | 'PENDING';
 
+  @ApiPropertyOptional({ description: 'Gắn nhanh bài học mới vào một chương trình học' })
+  @IsOptional()
+  @IsUUID()
+  programId?: string;
+
+  @ApiPropertyOptional({ minimum: 1, description: 'Thứ tự bài học trong chương trình' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  sequenceNo?: number;
+
   @ApiPropertyOptional({ type: [LessonPoseLinkDto] })
   @IsOptional()
   @IsArray()
@@ -259,4 +270,11 @@ export class UpdateLessonDto {
   @ValidateNested({ each: true })
   @Type(() => LessonPoseLinkDto)
   poses?: LessonPoseLinkDto[];
+}
+
+export class AdminListLearningQueryDto {
+  @ApiPropertyOptional({ enum: ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED'] })
+  @IsOptional()
+  @IsIn(['DRAFT', 'PENDING', 'APPROVED', 'REJECTED'])
+  reviewStatus?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
 }

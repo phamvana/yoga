@@ -41,12 +41,14 @@ class AuthRepository {
 
   Future<UserProfileModel> loginDev({
     String? displayName,
+    String role = 'USER',
     String? deviceName,
   }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/auth/dev-login',
       data: {
         if (displayName != null) 'displayName': displayName,
+        'role': role,
         if (deviceName != null) 'deviceName': deviceName,
       },
     );

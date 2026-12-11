@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class GoogleLoginDto {
   @ApiProperty({ description: 'Google ID Token nhận từ Google Sign-In SDK' })
@@ -53,6 +53,15 @@ export class DevLoginDto {
   @IsString()
   @MaxLength(100)
   displayName?: string;
+
+  @ApiPropertyOptional({
+    enum: ['USER', 'TEACHER', 'STUDIO_OWNER', 'ADMIN'],
+    default: 'USER',
+    description: 'Vai trò tài khoản thử nghiệm trong môi trường development',
+  })
+  @IsOptional()
+  @IsIn(['USER', 'TEACHER', 'STUDIO_OWNER', 'ADMIN'])
+  role?: 'USER' | 'TEACHER' | 'STUDIO_OWNER' | 'ADMIN';
 
   @ApiPropertyOptional({ example: 'Android Device' })
   @IsOptional()

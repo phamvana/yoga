@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/community/community_screen.dart';
 import '../../features/directory/presentation/directory_screen.dart';
+import '../../features/directory/presentation/studio_workspace_screen.dart';
+import '../../features/directory/presentation/teacher_workspace_screen.dart';
 import '../../features/learn/learn_screen.dart';
 import '../../features/learn/pose_detail_screen.dart';
 import '../../features/learning/presentation/lesson_player_screen.dart';
@@ -35,6 +37,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/directory',
         name: 'directory',
         builder: (context, state) => const DirectoryScreen(),
+      ),
+      GoRoute(
+        path: '/teacher-workspace',
+        name: 'teacher-workspace',
+        builder: (context, state) => const TeacherWorkspaceScreen(),
+      ),
+      GoRoute(
+        path: '/studio-workspace',
+        name: 'studio-workspace',
+        builder: (context, state) => const StudioWorkspaceScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

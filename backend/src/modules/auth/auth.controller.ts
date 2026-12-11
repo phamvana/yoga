@@ -60,11 +60,11 @@ export class AuthController {
   @Post('dev-login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: '[Dev-only] Đăng nhập nhanh tài khoản thử nghiệm (chặn hoàn toàn ngoài development)',
+    summary: '[Dev-only] Đăng nhập nhanh tài khoản thử nghiệm (hỗ trợ chọn vai trò trong development)',
   })
   devLogin(@Body() dto: DevLoginDto, @Req() req: Request) {
-    return this.authService.loginDevAccount(dto.displayName, {
-      deviceName: dto.deviceName ?? 'Android Dev Device',
+    return this.authService.loginDevAccount(dto.displayName, dto.role ?? 'USER', {
+      deviceName: dto.deviceName ?? 'Dev Device',
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });

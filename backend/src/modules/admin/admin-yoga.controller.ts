@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -23,6 +24,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { AdminLearningService } from './admin-learning.service';
 import { AdminYogaService } from './admin-yoga.service';
 import {
+  AdminListLearningQueryDto,
   CreateLessonDto,
   CreateProgramDto,
   UpdateLessonDto,
@@ -113,6 +115,12 @@ export class AdminYogaController {
     return this.adminYogaService.updatePose(user.id, id, dto);
   }
 
+  @Get('learning/programs')
+  @ApiOperation({ summary: '[Admin/Editor] Danh sách tất cả chương trình học (mọi trạng thái)' })
+  listPrograms(@Query() query: AdminListLearningQueryDto) {
+    return this.adminLearningService.listPrograms(query.reviewStatus);
+  }
+
   @Post('learning/programs')
   @ApiOperation({ summary: '[Admin/Editor] Tạo chương trình học Yoga mới' })
   createProgram(
@@ -132,6 +140,21 @@ export class AdminYogaController {
     return this.adminLearningService.updateProgram(user.id, id, dto);
   }
 
+  @Delete('learning/programs/:id')
+  @ApiOperation({ summary: '[Admin/Editor] Xóa chương trình học' })
+  deleteProgram(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.adminLearningService.deleteProgram(user.id, id);
+  }
+
+  @Get('learning/lessons')
+  @ApiOperation({ summary: '[Admin/Editor] Danh sách tất cả bài học (mọi trạng thái) kèm chuỗi tư thế' })
+  listLessons(@Query() query: AdminListLearningQueryDto) {
+    return this.adminLearningService.listLessons(query.reviewStatus);
+  }
+
   @Post('learning/lessons')
   @ApiOperation({ summary: '[Admin/Editor] Tạo bài học mới kèm video nhúng YouTube/Vimeo và tư thế' })
   createLesson(
@@ -149,6 +172,15 @@ export class AdminYogaController {
     @Body() dto: UpdateLessonDto,
   ) {
     return this.adminLearningService.updateLesson(user.id, id, dto);
+  }
+
+  @Delete('learning/lessons/:id')
+  @ApiOperation({ summary: '[Admin/Editor] Xóa bài học' })
+  deleteLesson(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.adminLearningService.deleteLesson(user.id, id);
   }
 
   @Post('content/:type/:id/approve')

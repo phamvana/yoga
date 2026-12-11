@@ -31,6 +31,134 @@ export class AdminLearningService {
     private readonly auditLogRepository: Repository<AuditLog>,
   ) {}
 
+  async listPrograms(reviewStatus?: string) {
+    const where = reviewStatus ? { reviewStatus: reviewStatus as any } : {};
+    const programs = await this.programRepository.find({
+      where,
+      relations: { programLessons: { lesson: true } },
+      order: { createdAt: 'DESC' },
+    });
+
+    return programs.map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      summary: p.summary,
+      description: p.description,
+      difficultyLevel: p.difficultyLevel,
+      goalType: p.goalType,
+      estimatedDays: p.estimatedDays,
+      reviewStatus: p.reviewStatus,
+      publishedAt: p.publishedAt,
+      createdAt: p.createdAt,
+      lessons: (p.programLessons ?? [])
+        .slice()
+        .sort((a, b) => a.sequenceNo - b.sequenceNo)
+        .map((pl) => ({
+          lessonId: pl.lessonId,
+          sequenceNo: pl.sequenceNo,
+          isRequired: pl.isRequired,
+          title: pl.lesson?.title ?? '',
+          reviewStatus: pl.lesson?.reviewStatus ?? null,
+          durationMinutes: pl.lesson?.durationMinutes ?? null,
+        })),
+    }));
+  }
+
+  async deleteProgram(actorUserId: string, id: string) {
+    const program = await this.programRepository.findOne({ where: { id } });
+    if (!program) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Không tìm thấy chương trình học',
+      });
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(ProgramLesson, { programId: program.id });
+      await manager.delete(LearningProgram, { id: program.id });
+      await manager.save(
+        manager.create(AuditLog, {
+          actorUserId,
+          action: 'LEARNING_PROGRAM_DELETED',
+          entityType: 'learning_programs',
+          entityId: program.id,
+          metadata: { slug: program.slug, title: program.title },
+        }),
+      );
+    });
+
+    return { id: program.id, deleted: true };
+  }
+
+  async listLessons(reviewStatus?: string) {
+    const where = reviewStatus ? { reviewStatus: reviewStatus as any } : {};
+    const lessons = await this.lessonRepository.find({
+      where,
+      relations: {
+        lessonPoses: { pose: true },
+        programLessons: { program: true },
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    return lessons.map((l) => ({
+      id: l.id,
+      title: l.title,
+      summary: l.summary,
+      content: l.content,
+      videoProvider: l.videoProvider,
+      videoUrl: l.videoUrl,
+      durationMinutes: l.durationMinutes,
+      difficultyLevel: l.difficultyLevel,
+      reviewStatus: l.reviewStatus,
+      createdAt: l.createdAt,
+      updatedAt: l.updatedAt,
+      poses: (l.lessonPoses ?? [])
+        .slice()
+        .sort((a, b) => a.sequenceNo - b.sequenceNo)
+        .map((lp) => ({
+          poseId: lp.poseId,
+          sequenceNo: lp.sequenceNo,
+          holdSeconds: lp.holdSeconds,
+          poseNameVi: lp.pose?.nameVi ?? '',
+          poseSlug: lp.pose?.slug ?? '',
+        })),
+      programs: (l.programLessons ?? []).map((pl) => ({
+        programId: pl.programId,
+        programTitle: pl.program?.title ?? '',
+        sequenceNo: pl.sequenceNo,
+      })),
+    }));
+  }
+
+  async deleteLesson(actorUserId: string, id: string) {
+    const lesson = await this.lessonRepository.findOne({ where: { id } });
+    if (!lesson) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Không tìm thấy bài học',
+      });
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(ProgramLesson, { lessonId: lesson.id });
+      await manager.delete(LessonPose, { lessonId: lesson.id });
+      await manager.delete(Lesson, { id: lesson.id });
+      await manager.save(
+        manager.create(AuditLog, {
+          actorUserId,
+          action: 'LEARNING_LESSON_DELETED',
+          entityType: 'lessons',
+          entityId: lesson.id,
+          metadata: { title: lesson.title },
+        }),
+      );
+    });
+
+    return { id: lesson.id, deleted: true };
+  }
+
   async createProgram(actorUserId: string, dto: CreateProgramDto) {
     const existing = await this.programRepository.findOne({
       where: { slug: dto.slug },
@@ -181,6 +309,28 @@ export class AdminLearningService {
             }),
           ),
         );
+      }
+
+      if (dto.programId) {
+        const program = await manager.findOne(LearningProgram, {
+          where: { id: dto.programId },
+        });
+        if (program) {
+          const existingLinks = await manager.find(ProgramLesson, {
+            where: { programId: program.id },
+          });
+          const nextSeq =
+            dto.sequenceNo ??
+            (existingLinks.reduce((max, item) => Math.max(max, item.sequenceNo), 0) + 1);
+          await manager.save(
+            manager.create(ProgramLesson, {
+              programId: program.id,
+              lessonId: lesson.id,
+              sequenceNo: nextSeq,
+              isRequired: true,
+            }),
+          );
+        }
       }
 
       await manager.save(

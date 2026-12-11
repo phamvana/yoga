@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yoga Community — Web Admin & Cổng Giáo viên / Phòng tập</title>
+  <link rel="stylesheet" href="/admin/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">🧘</div>
+      <div>
+        <div class="brand-title">Yoga Community Portal</div>
+        <div class="brand-sub">Web Admin CRUD Bài học • Trải nghiệm Giáo viên &amp; Phòng tập</div>
+      </div>
+    </div>
+
+    <div class="role-switcher" role="group" aria-label="Chuyển đổi nhanh tài khoản trải nghiệm">
+      <button type="button" class="role-btn" data-role="ADMIN">🛡️ Quản trị viên (Admin)</button>
+      <button type="button" class="role-btn" data-role="TEACHER">🎓 Giáo viên Yoga</button>
+      <button type="button" class="role-btn" data-role="STUDIO_OWNER">🏢 Chủ phòng tập</button>
+    </div>
+
+    <div class="user-box" id="userBox">
+      <div class="user-info">
+        <div class="user-name" id="currentUserName">Chưa đăng nhập</div>
+        <div class="user-roles" id="currentUserRoles">Chọn một vai trò ở trên để bắt đầu</div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" hidden>Đăng xuất</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <main class="container">
+    <!-- Landing / Login Card when not signed in -->
+    <section id="welcomeSection" class="card welcome-card">
+      <h1>Chào mừng anh Á đến với Yoga Community Portal</h1>
+      <p class="muted">
+        Chọn nhanh 1 trong 3 vai trò thử nghiệm bên dưới để thao tác trực tiếp với dữ liệu thật trên máy chủ (mọi thay đổi sẽ đồng bộ ngay sang ứng dụng Android).
+      </p>
+      <div class="welcome-grid">
+        <div class="welcome-tile">
+          <div class="tile-icon">🛡️</div>
+          <h3>Quản trị viên (Web Admin)</h3>
+          <p>Tạo, sửa, xóa, duyệt Bài học (kèm video YouTube &amp; chuỗi tư thế), Chương trình học, Tư thế và xác minh Giáo viên / Phòng tập.</p>
+          <button type="button" class="btn btn-primary" data-role="ADMIN">Vào Web Admin</button>
+        </div>
+        <div class="welcome-tile">
+          <div class="tile-icon">🎓</div>
+          <h3>Tài khoản Giáo viên</h3>
+          <p>Cập nhật hồ sơ giảng dạy, gửi chứng chỉ để nhận huy hiệu xác minh và đề xuất tư thế Yoga mới vào hàng đợi duyệt.</p>
+          <button type="button" class="btn btn-secondary" data-role="TEACHER">Trải nghiệm Giáo viên</button>
+        </div>
+        <div class="welcome-tile">
+          <div class="tile-icon">🏢</div>
+          <h3>Tài khoản Chủ phòng tập</h3>
+          <p>Đăng ký hồ sơ phòng tập Yoga, chỉnh sửa thông tin liên hệ và theo dõi trạng thái xác minh hiển thị trên app.</p>
+          <button type="button" class="btn btn-secondary" data-role="STUDIO_OWNER">Trải nghiệm Phòng tập</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN WORKSPACE -->
+    <section id="adminWorkspace" hidden>
+      <nav class="tabs" id="adminTabs">
+        <button type="button" class="tab active" data-tab="lessons">📚 Bài học (CRUD)</button>
+        <button type="button" class="tab" data-tab="programs">🗓️ Chương trình học</button>
+        <button type="button" class="tab" data-tab="poses">🪷 Tư thế Yoga</button>
+        <button type="button" class="tab" data-tab="teachers">🎓 Xác minh Giáo viên</button>
+        <button type="button" class="tab" data-tab="studios">🏢 Xác minh Phòng tập</button>
+      </nav>
+
+      <!-- Tab: Lessons -->
+      <div class="tab-panel" id="tab-lessons">
+        <div class="panel-header">
+          <div>
+            <h2>Quản lý Bài học Yoga</h2>
+            <p class="muted">Tạo, chỉnh sửa nội dung, gắn link video YouTube/Vimeo, chuỗi tư thế và xuất bản lên ứng dụng.</p>
+          </div>
+          <div class="header-actions">
+            <select id="lessonStatusFilter" class="input input-sm">
+              <option value="">Tất cả trạng thái</option>
+              <option value="APPROVED">Đã duyệt (APPROVED)</option>
+              <option value="PENDING">Chờ duyệt (PENDING)</option>
+              <option value="DRAFT">Nháp (DRAFT)</option>
+              <option value="REJECTED">Từ chối (REJECTED)</option>
+            </select>
+            <input type="search" id="lessonSearchInput" class="input input-sm" placeholder="Tìm theo tên bài học..." />
+            <button type="button" class="btn btn-primary" id="newLessonBtn">+ Thêm bài học mới</button>
+          </div>
+        </div>
+        <div class="stats-row" id="lessonStats"></div>
+        <div id="lessonsList" class="cards-grid"></div>
+      </div>
+
+      <!-- Tab: Programs -->
+      <div class="tab-panel" id="tab-programs" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Quản lý Chương trình học</h2>
+            <p class="muted">Tổ chức lộ trình nhiều ngày và sắp xếp thứ tự các bài học trong từng chương trình.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary" id="newProgramBtn">+ Thêm chương trình mới</button>
+          </div>
+        </div>
+        <div id="programsList" class="cards-grid"></div>
+      </div>
+
+      <!-- Tab: Poses -->
+      <div class="tab-panel" id="tab-poses" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Thư viện Tư thế &amp; Hàng đợi duyệt</h2>
+            <p class="muted">Xem các tư thế hiện có và duyệt đề xuất mới từ Giáo viên.</p>
+          </div>
+          <div class="header-actions">
+            <select id="poseStatusFilter" class="input input-sm">
+              <option value="">Tất cả trạng thái</option>
+              <option value="PENDING">Chờ duyệt (PENDING)</option>
+              <option value="APPROVED">Đã duyệt (APPROVED)</option>
+              <option value="DRAFT">Nháp (DRAFT)</option>
+              <option value="REJECTED">Từ chối (REJECTED)</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="newPoseBtn">+ Thêm tư thế mới</button>
+          </div>
+        </div>
+        <div id="posesList" class="cards-grid"></div>
+      </div>
+
+      <!-- Tab: Teachers verification -->
+      <div class="tab-panel" id="tab-teachers" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Xác minh hồ sơ &amp; chứng chỉ Giáo viên</h2>
+            <p class="muted">Duyệt chứng chỉ để cấp huy hiệu VERIFIED (có thông báo gửi tự động về tài khoản Giáo viên).</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="refreshTeachersBtn">↻ Làm mới</button>
+        </div>
+        <div id="adminTeachersList" class="stack"></div>
+      </div>
+
+      <!-- Tab: Studios verification -->
+      <div class="tab-panel" id="tab-studios" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Xác minh hồ sơ Phòng tập Yoga</h2>
+            <p class="muted">Chỉ phòng tập ở trạng thái VERIFIED mới hiển thị trên danh bạ công khai của ứng dụng.</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="refreshStudiosBtn">↻ Làm mới</button>
+        </div>
+        <div id="adminStudiosList" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- TEACHER PORTAL WORKSPACE -->
+    <section id="teacherWorkspace" hidden>
+      <div class="panel-header">
+        <div>
+          <h2>🎓 Cổng trải nghiệm tài khoản Giáo viên Yoga</h2>
+          <p class="muted">Thử cập nhật hồ sơ, gửi chứng chỉ xác minh và đề xuất tư thế mới — sau đó bấm sang nút "Quản trị viên (Admin)" ở góc trên để duyệt ngay.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="refreshMyTeacherBtn">↻ Làm mới dữ liệu</button>
+      </div>
+
+      <div id="teacherStatusBanner" class="banner"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>1. Hồ sơ giảng dạy của tôi</h3>
+          <form id="teacherProfileForm" class="form">
+            <label>
+              <span>Giới thiệu chuyên môn</span>
+              <textarea id="tpIntro" class="input" rows="4" placeholder="VD: Giáo viên Hatha &amp; Yin Yoga với 5 năm kinh nghiệm, chuyên hướng dẫn người mới và phục hồi vai gáy..."></textarea>
+            </label>
+            <div class="form-row">
+              <label>
+                <span>Số năm kinh nghiệm</span>
+                <input type="number" id="tpYears" class="input" min="0" max="60" value="5" />
+              </label>
+              <label>
+                <span>Ngôn ngữ giảng dạy (phân tách bằng dấu phẩy)</span>
+                <input type="text" id="tpLangs" class="input" value="vi, en" placeholder="vi, en" />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu hồ sơ giáo viên</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>2. Gửi chứng chỉ để xác minh huy hiệu</h3>
+          <form id="teacherCertForm" class="form">
+            <label>
+              <span>Tên chứng chỉ *</span>
+              <input type="text" id="certName" class="input" required placeholder="VD: RYT 200 Yoga Alliance" />
+            </label>
+            <label>
+              <span>Tổ chức cấp *</span>
+              <input type="text" id="certOrg" class="input" required placeholder="VD: Yoga Alliance International" />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>Ngày cấp (YYYY-MM-DD)</span>
+                <input type="date" id="certIssue" class="input" />
+              </label>
+              <label>
+                <span>Ngày hết hạn (tuỳ chọn)</span>
+                <input type="date" id="certExpiry" class="input" />
+              </label>
+            </div>
+            <label>
+              <span>Mã tệp ảnh chứng chỉ (storageKey demo) *</span>
+              <input type="text" id="certKey" class="input" required value="certificates/demo-ryt200-cert.jpg" />
+            </label>
+            <button type="submit" class="btn btn-primary">Gửi chứng chỉ chờ Admin duyệt</button>
+          </form>
+          <div class="sub-list" id="myCertificatesList"></div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <h3>3. Đề xuất tư thế Yoga mới (gửi vào hàng đợi duyệt)</h3>
+        <form id="teacherPoseForm" class="form">
+          <div class="form-row">
+            <label>
+              <span>Tên tư thế tiếng Việt *</span>
+              <input type="text" id="tPoseNameVi" class="input" required placeholder="VD: Tư thế Chim Bồ Câu" />
+            </label>
+            <label>
+              <span>Tên tiếng Phạn (Sanskrit)</span>
+              <input type="text" id="tPoseSanskrit" class="input" placeholder="VD: Eka Pada Rajakapotasana" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>
+              <span>Slug (tự tạo, không dấu) *</span>
+              <input type="text" id="tPoseSlug" class="input" required placeholder="tu-the-chim-bo-cau" />
+            </label>
+            <label>
+              <span>Độ khó *</span>
+              <select id="tPoseDifficulty" class="input">
+                <option value="BEGINNER">Mới bắt đầu (BEGINNER)</option>
+                <option value="BASIC">Cơ bản (BASIC)</option>
+                <option value="INTERMEDIATE">Trung cấp (INTERMEDIATE)</option>
+                <option value="ADVANCED">Nâng cao (ADVANCED)</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            <span>Mô tả ngắn *</span>
+            <textarea id="tPoseDesc" class="input" rows="2" required placeholder="Mô tả mục đích và cảm giác khi thực hiện tư thế..."></textarea>
+          </label>
+          <label>
+            <span>Hướng dẫn từng bước *</span>
+            <textarea id="tPoseInst" class="input" rows="3" required placeholder="1. Bước một...\n2. Bước hai...\n3. Hít thở sâu..."></textarea>
+          </label>
+          <div class="form-row">
+            <label>
+              <span>Lợi ích</span>
+              <textarea id="tPoseBenefits" class="input" rows="2" placeholder="Mở khớp hông, giảm căng thẳng..."></textarea>
+            </label>
+            <label>
+              <span>Lưu ý an toàn (bắt buộc) *</span>
+              <textarea id="tPosePrecautions" class="input" rows="2" required placeholder="Không ép mạnh khớp gối nếu đau gối..."></textarea>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Gửi đề xuất tư thế</button>
+        </form>
+        <div class="sub-list" id="mySubmittedPosesList"></div>
+      </div>
+    </section>
+
+    <!-- STUDIO OWNER PORTAL WORKSPACE -->
+    <section id="studioWorkspace" hidden>
+      <div class="panel-header">
+        <div>
+          <h2>🏢 Cổng trải nghiệm tài khoản Chủ phòng tập Yoga</h2>
+          <p class="muted">Tạo và chỉnh sửa hồ sơ phòng tập của bạn, sau đó chuyển sang "Quản trị viên (Admin)" để duyệt hiển thị lên app Android.</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-ghost" id="refreshMyStudiosBtn">↻ Làm mới</button>
+          <button type="button" class="btn btn-primary" id="newStudioBtn">+ Đăng ký phòng tập mới</button>
+        </div>
+      </div>
+
+      <div id="myStudiosList" class="cards-grid"></div>
+    </section>
+  </main>
+
+  <!-- MODAL: Lesson Create/Edit -->
+  <div class="modal-backdrop" id="lessonModal" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="lessonModalTitle">Thêm bài học mới</h3>
+        <button type="button" class="icon-btn" data-close="lessonModal" aria-label="Đóng">✕</button>
+      </div>
+      <form id="lessonForm" class="form modal-body">
+        <input type="hidden" id="lessonId" />
+        <label>
+          <span>Tiêu đề bài học *</span>
+          <input type="text" id="lessonTitle" class="input" required placeholder="VD: Bài 6: Mở vai gáy nhẹ nhàng cho dân văn phòng" />
+        </label>
+        <label>
+          <span>Tóm tắt ngắn</span>
+          <input type="text" id="lessonSummary" class="input" placeholder="1–2 câu mô tả trọng tâm buổi tập" />
+        </label>
+        <label>
+          <span>Nội dung hướng dẫn (được đọc bằng giọng nói tiếng Việt trên app) *</span>
+          <textarea id="lessonContent" class="input" rows="4" required placeholder="Mô tả trình tự khởi động, hít thở và chuỗi động tác..."></textarea>
+        </label>
+
+        <div class="form-row">
+          <label>
+            <span>Nguồn video</span>
+            <select id="lessonVideoProvider" class="input">
+              <option value="YOUTUBE">YouTube</option>
+              <option value="VIMEO">Vimeo</option>
+              <option value="">Không gắn video</option>
+            </select>
+          </label>
+          <label>
+            <span>Đường dẫn video (HTTPS YouTube/Vimeo)</span>
+            <input type="url" id="lessonVideoUrl" class="input" placeholder="https://www.youtube.com/watch?v=..." />
+          </label>
+        </div>
+        <div id="lessonVideoPreview" class="video-preview" hidden></div>
+
+        <div class="form-row">
+          <label>
+            <span>Thời lượng gợi ý (phút) *</span>
+            <input type="number" id="lessonDuration" class="input" min="1" max="180" value="15" required />
+          </label>
+          <label>
+            <span>Độ khó *</span>
+            <select id="lessonDifficulty" class="input">
+              <option value="BEGINNER">Mới bắt đầu (BEGINNER)</option>
+              <option value="BASIC">Cơ bản (BASIC)</option>
+              <option value="INTERMEDIATE">Trung cấp (INTERMEDIATE)</option>
+              <option value="ADVANCED">Nâng cao (ADVANCED)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row" id="lessonCreateOnlyRow">
+          <label>
+            <span>Gắn ngay vào Chương trình học (tuỳ chọn)</span>
+            <select id="lessonProgramId" class="input">
+              <option value="">— Chưa gắn chương trình —</option>
+            </select>
+          </label>
+          <label>
+            <span>Trạng thái ban đầu</span>
+            <select id="lessonInitialStatus" class="input">
+              <option value="PENDING">Chờ duyệt (PENDING)</option>
+              <option value="DRAFT">Lưu nháp (DRAFT)</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="checkbox-inline" id="lessonAutoApproveWrap">
+          <input type="checkbox" id="lessonAutoApprove" checked />
+          <span>Tự động duyệt &amp; xuất bản ngay (APPROVED) sau khi tạo</span>
+        </label>
+
+        <div class="pose-builder">
+          <div class="pose-builder-header">
+            <span>Chuỗi tư thế trong bài học</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="addLessonPoseRowBtn">+ Thêm tư thế</button>
+          </div>
+          <div id="lessonPoseRows" class="stack-sm"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="lessonModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="lessonSubmitBtn">Lưu bài học</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Program Create/Edit -->
+  <div class="modal-backdrop" id="programModal" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="programModalTitle">Thêm chương trình học mới</h3>
+        <button type="button" class="icon-btn" data-close="programModal" aria-label="Đóng">✕</button>
+      </div>
+      <form id="programForm" class="form modal-body">
+        <input type="hidden" id="programId" />
+        <div class="form-row">
+          <label>
+            <span>Tên chương trình *</span>
+            <input type="text" id="programTitle" class="input" required placeholder="VD: 10 ngày Yoga sáng tràn năng lượng" />
+          </label>
+          <label>
+            <span>Slug (không dấu) *</span>
+            <input type="text" id="programSlug" class="input" required placeholder="10-ngay-yoga-sang" />
+          </label>
+        </div>
+        <label>
+          <span>Tóm tắt ngắn *</span>
+          <input type="text" id="programSummary" class="input" required />
+        </label>
+        <label>
+          <span>Mô tả chi tiết *</span>
+          <textarea id="programDescription" class="input" rows="3" required></textarea>
+        </label>
+        <div class="form-row three-col">
+          <label>
+            <span>Độ khó</span>
+            <select id="programDifficulty" class="input">
+              <option value="BEGINNER">Mới bắt đầu</option>
+              <option value="BASIC">Cơ bản</option>
+              <option value="INTERMEDIATE">Trung cấp</option>
+              <option value="ADVANCED">Nâng cao</option>
+            </select>
+          </label>
+          <label>
+            <span>Mục tiêu</span>
+            <select id="programGoal" class="input">
+              <option value="flexibility">Tăng độ dẻo dai</option>
+              <option value="stress_relief">Giảm căng thẳng</option>
+              <option value="better_sleep">Ngủ ngon hơn</option>
+              <option value="strength">Tăng sức bền</option>
+              <option value="posture">Cải thiện tư thế</option>
+            </select>
+          </label>
+          <label>
+            <span>Số ngày dự kiến</span>
+            <input type="number" id="programDays" class="input" min="1" max="365" value="7" required />
+          </label>
+        </div>
+
+        <div class="pose-builder">
+          <div class="pose-builder-header">
+            <span>Danh sách bài học trong chương trình (theo thứ tự)</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="addProgramLessonRowBtn">+ Gắn bài học</button>
+          </div>
+          <div id="programLessonRows" class="stack-sm"></div>
+        </div>
+
+        <label class="checkbox-inline" id="programAutoApproveWrap">
+          <input type="checkbox" id="programAutoApprove" checked />
+          <span>Tự động duyệt &amp; xuất bản ngay (APPROVED) sau khi tạo</span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="programModal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu chương trình</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Admin Pose Create -->
+  <div class="modal-backdrop" id="poseModal" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Thêm tư thế Yoga mới</h3>
+        <button type="button" class="icon-btn" data-close="poseModal" aria-label="Đóng">✕</button>
+      </div>
+      <form id="adminPoseForm" class="form modal-body">
+        <div class="form-row">
+          <label>
+            <span>Tên tư thế tiếng Việt *</span>
+            <input type="text" id="aPoseNameVi" class="input" required />
+          </label>
+          <label>
+            <span>Tên tiếng Phạn (Sanskrit)</span>
+            <input type="text" id="aPoseSanskrit" class="input" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            <span>Slug *</span>
+            <input type="text" id="aPoseSlug" class="input" required />
+          </label>
+          <label>
+            <span>Độ khó *</span>
+            <select id="aPoseDifficulty" class="input">
+              <option value="BEGINNER">Mới bắt đầu</option>
+              <option value="BASIC">Cơ bản</option>
+              <option value="INTERMEDIATE">Trung cấp</option>
+              <option value="ADVANCED">Nâng cao</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          <span>Mô tả *</span>
+          <textarea id="aPoseDesc" class="input" rows="2" required></textarea>
+        </label>
+        <label>
+          <span>Hướng dẫn từng bước *</span>
+          <textarea id="aPoseInst" class="input" rows="3" required></textarea>
+        </label>
+        <div class="form-row">
+          <label>
+            <span>Lợi ích</span>
+            <textarea id="aPoseBenefits" class="input" rows="2"></textarea>
+          </label>
+          <label>
+            <span>Lưu ý an toàn (bắt buộc) *</span>
+            <textarea id="aPosePrecautions" class="input" rows="2" required></textarea>
+          </label>
+        </div>
+        <label class="checkbox-inline">
+          <input type="checkbox" id="aPoseAutoApprove" checked />
+          <span>Tự động duyệt &amp; xuất bản ngay (APPROVED)</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="poseModal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu tư thế</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Studio Create/Edit -->
+  <div class="modal-backdrop" id="studioModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="studioModalTitle">Đăng ký phòng tập Yoga mới</h3>
+        <button type="button" class="icon-btn" data-close="studioModal" aria-label="Đóng">✕</button>
+      </div>
+      <form id="studioForm" class="form modal-body">
+        <input type="hidden" id="studioId" />
+        <label>
+          <span>Tên phòng tập *</span>
+          <input type="text" id="studioName" class="input" required placeholder="VD: Bình Minh Yoga &amp; Thiền" />
+        </label>
+        <label>
+          <span>Mô tả không gian &amp; lớp học</span>
+          <textarea id="studioDesc" class="input" rows="3" placeholder="Giới thiệu lịch lớp, phong cách giảng dạy, tiện ích..."></textarea>
+        </label>
+        <div class="form-row">
+          <label>
+            <span>Thành phố / Khu vực</span>
+            <input type="text" id="studioCity" class="input" placeholder="TP. Hồ Chí Minh" />
+          </label>
+          <label>
+            <span>Số điện thoại liên hệ</span>
+            <input type="text" id="studioPhone" class="input" placeholder="0901234567" />
+          </label>
+        </div>
+        <label>
+          <span>Địa chỉ cụ thể</span>
+          <input type="text" id="studioAddress" class="input" placeholder="Số nhà, đường, quận/huyện" />
+        </label>
+        <div class="form-row">
+          <label>
+            <span>Email liên hệ</span>
+            <input type="email" id="studioEmail" class="input" placeholder="lienhe@studio.vn" />
+          </label>
+          <label>
+            <span>Website (HTTPS)</span>
+            <input type="url" id="studioWebsite" class="input" placeholder="https://studio.vn" />
+          </label>
+        </div>
+        <label class="checkbox-inline" id="studioSubmitReviewWrap">
+          <input type="checkbox" id="studioSubmitReview" checked />
+          <span>Gửi duyệt ngay lên Admin (PENDING)</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="studioModal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu phòng tập</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/admin/app.js"></script>
+</body>
+</html>
