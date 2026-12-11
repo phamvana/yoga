@@ -625,6 +625,7 @@
           .filter(Boolean)
           .map((name) => `<span class="chip">${escapeHtml(name)}</span>`)
           .join('');
+        const videoMedia = (p.media || []).find((m) => m.mediaType === 'VIDEO' && m.externalUrl);
         const thumbHtml = imgUrl
           ? `<div class="pose-thumb"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(p.nameVi)}" /></div>`
           : '<div class="pose-thumb"><span class="muted">Chưa có hình minh họa</span></div>';
@@ -642,6 +643,7 @@
             <div class="item-meta">
               <span>📊 ${escapeHtml(DIFF_LABELS[p.difficultyLevel] || p.difficultyLevel)}</span>
               ${p.category?.nameVi ? `<span>📂 ${escapeHtml(p.category.nameVi)}</span>` : ''}
+              ${videoMedia ? `<a href="${escapeHtml(videoMedia.externalUrl)}" target="_blank" rel="noopener">🎬 Có video ↗</a>` : ''}
             </div>
             <p class="item-body">${escapeHtml(p.description || '')}</p>
             ${stylesHtml ? `<div class="chip-list">${stylesHtml}</div>` : ''}
@@ -773,8 +775,11 @@
       (cb) => cb.value,
     );
     const coverStorageKey = $('aPoseCoverKey').value.trim();
-    const videoProvider = $('aPoseVideoProvider').value;
     const videoUrl = $('aPoseVideoUrl').value.trim();
+    let videoProvider = $('aPoseVideoProvider').value;
+    if (videoUrl && !videoProvider) {
+      videoProvider = videoUrl.toLowerCase().includes('vimeo.com') ? 'VIMEO' : 'YOUTUBE';
+    }
 
     const media = [];
     if (coverStorageKey) {

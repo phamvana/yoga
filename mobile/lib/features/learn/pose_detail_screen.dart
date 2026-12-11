@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../core/assets/pose_assets.dart';
 import '../../core/audio/voice_guide_service.dart';
 import '../auth/models/user_profile_model.dart';
+import 'models/yoga_models.dart';
 import 'providers/yoga_providers.dart';
 
 class PoseDetailScreen extends ConsumerStatefulWidget {
@@ -21,12 +24,46 @@ class PoseDetailScreen extends ConsumerStatefulWidget {
 
 class _PoseDetailScreenState extends ConsumerState<PoseDetailScreen> {
   final VoiceGuideService _voiceGuide = VoiceGuideService();
+  YoutubePlayerController? _ytController;
+  String? _loadedVideoId;
+  bool _showVideoTab = true;
   int _activeStepIndex = -1;
   bool _isSpeaking = false;
   double _speechRate = 0.42;
 
+  void _ensureYoutubeController(String? videoUrl) {
+    if (videoUrl == null || videoUrl.isEmpty) return;
+    final videoId = YoutubePlayerController.convertUrlToId(videoUrl);
+    if (videoId == null || videoId.isEmpty || videoId == _loadedVideoId) return;
+
+    _ytController?.close();
+    _loadedVideoId = videoId;
+    _ytController = YoutubePlayerController.fromVideoId(
+      videoId: videoId,
+      autoPlay: false,
+      params: const YoutubePlayerParams(
+        showControls: true,
+        showFullscreenButton: true,
+        mute: false,
+        privacyEnhancedMode: true,
+        interfaceLanguage: 'vi',
+        origin: 'https://vn.yogacommunity.yoga_community',
+      ),
+    );
+  }
+
+  YogaPoseMediaModel? _findPrimaryVideo(YogaPoseDetailModel pose) {
+    for (final m in pose.media) {
+      if (m.mediaType == 'VIDEO' && m.url != null && m.url!.trim().isNotEmpty) {
+        return m;
+      }
+    }
+    return null;
+  }
+
   @override
   void dispose() {
+    _ytController?.close();
     _voiceGuide.dispose();
     super.dispose();
   }
@@ -109,22 +146,110 @@ class _PoseDetailScreenState extends ConsumerState<PoseDetailScreen> {
           final levelLabel =
               yogaLevelLabels[pose.difficultyLevel] ?? pose.difficultyLevel;
           final steps = VoiceGuideService.parseInstructionSteps(pose.instructions);
+          final videoMedia = _findPrimaryVideo(pose);
+          final videoUrl = videoMedia?.url;
+          _ensureYoutubeController(videoUrl);
 
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // Ảnh minh họa lớn của tư thế
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: PoseIllustration(
-                  slug: pose.slug,
-                  networkUrl: pose.coverUrl,
-                  width: double.infinity,
-                  height: 260,
-                  borderRadius: BorderRadius.zero,
-                  fit: BoxFit.contain,
+              // Nếu tư thế có video: hiển thị xem video trực tiếp ngay trong app + chuyển nhanh xem ảnh
+              if (videoUrl != null && videoUrl.isNotEmpty) ...[
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment<bool>(
+                      value: true,
+                      icon: Icon(Icons.play_circle_outline),
+                      label: Text('Video hướng dẫn'),
+                    ),
+                    ButtonSegment<bool>(
+                      value: false,
+                      icon: Icon(Icons.image_outlined),
+                      label: Text('Ảnh minh họa'),
+                    ),
+                  ],
+                  selected: {_showVideoTab},
+                  onSelectionChanged: (selection) {
+                    setState(() => _showVideoTab = selection.first);
+                  },
                 ),
-              ),
+                const SizedBox(height: 12),
+                if (_showVideoTab) ...[
+                  if (_ytController != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: YoutubePlayer(
+                        controller: _ytController!,
+                        aspectRatio: 16 / 9,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          final uri = Uri.tryParse(videoUrl);
+                          if (uri != null) {
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Mở toàn màn hình ngoài ứng dụng'),
+                      ),
+                    ),
+                  ] else ...[
+                    Card(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.play_circle_fill,
+                          size: 36,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: const Text('Xem video hướng dẫn tư thế'),
+                        subtitle: Text(videoUrl),
+                        trailing: const Icon(Icons.open_in_new),
+                        onTap: () async {
+                          final uri = Uri.tryParse(videoUrl);
+                          if (uri != null) {
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ] else ...[
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: PoseIllustration(
+                      slug: pose.slug,
+                      networkUrl: pose.coverUrl,
+                      width: double.infinity,
+                      height: 260,
+                      borderRadius: BorderRadius.zero,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ],
+              ] else ...[
+                // Ảnh minh họa lớn của tư thế (khi chưa có video)
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: PoseIllustration(
+                    slug: pose.slug,
+                    networkUrl: pose.coverUrl,
+                    width: double.infinity,
+                    height: 260,
+                    borderRadius: BorderRadius.zero,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               Row(
